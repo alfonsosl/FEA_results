@@ -16,7 +16,13 @@ No dibuja el modelo con mapas de color: eso ya lo hace tu programa MEF. Este pro
 | ¿Aguanta a fatiga? | Diagrama de Haigh, Goodman / Gerber / Soderberg / ASME elíptico |
 | ¿Y en un análisis no lineal? | Resumen por paso, historia de nodos, curva carga-desplazamiento y pérdida de rigidez |
 
-Todo se resume en un **informe HTML autocontenido** (más Excel y JSON) con un veredicto CUMPLE / REVISAR / NO CUMPLE y recomendaciones concretas.
+Todo se resume en un **informe HTML autocontenido** y un **libro Excel con gráficas** (más CSV y JSON), con un veredicto CUMPLE / REVISAR / NO CUMPLE y recomendaciones concretas.
+
+La **aplicación gráfica** funciona como un escritorio de ventanas:
+- una barra de aplicación con el proyecto activo, el veredicto y las acciones Abrir, Configurar y Exportar (que abren ventanas modales);
+- un panel lateral de navegación por módulos;
+- el contenido organizado en ventanas con barra de título;
+- una barra de estado inferior.
 
 ## Instalación
 
@@ -49,6 +55,7 @@ fea-results app                                  # aplicación gráfica en el na
 fea-results analyze modelo.op2 --deck modelo.fem -m AL6061-T6
 fea-results solidworks --model soporte.sldprt --study "Estático 1" -m S275
 fea-results analyze Tensiones-VON.csv Desplazamientos-URES.csv -m S355   # listados combinados
+fea-results analyze modelo.fem modelo.disp modelo.strs modelo.spcf modelo.out -m S355 --excel  # OptiStruct ASCII
 ```
 
 Desde Python:
@@ -71,6 +78,7 @@ fr.write_html_report(rep, "informe.html")
 | `.rpt` | Abaqus/CAE *Report → Field Output* (formato tabular) |
 | `.frd` | CalculiX (ASCII) |
 | `.op2` | **Altair OptiStruct** y Nastran (MSC, Simcenter/NX): lectura binaria directa con geometría, desplazamientos, reacciones y tensiones de sólidos y láminas |
+| `.fem` `.disp` `.strs` `.strn` `.spcf` `.mpcf` `.dens` `.out` | **Altair OptiStruct**: modelo (nodos, elementos, materiales, cargas, apoyos, masa), resultados ASCII y registro del cálculo; se combinan automáticamente al abrirlos juntos |
 | Estudio de SOLIDWORKS | **SOLIDWORKS Simulation**: extracción directa del estudio vía API (Windows con SOLIDWORKS), o combinación de varios listados CSV exportados |
 
 Las cabeceras se reconocen automáticamente (`Equivalent (von-Mises) Stress (MPa)`, `S.Mises`, `SEQV`, `U.U1`…) y las unidades entre paréntesis se convierten. Se admite coma decimal. Detalles: [docs/formatos_entrada.md](docs/formatos_entrada.md).
@@ -92,15 +100,16 @@ src/fea_results/
 ├── model.py            ResultSet y unidades (N-mm-MPa)
 ├── materials.py        Material + biblioteca (data/materials.json)
 ├── readers/            tabular, Abaqus .rpt, CalculiX .frd, OP2 (OptiStruct/Nastran),
-│                       SOLIDWORKS (API + listados), alias de columnas
+│                       OptiStruct (.fem, ASCII OPTI, .out), SOLIDWORKS (API + listados)
 ├── analysis/           derived, statistics, safety, hotspots, convergence,
 │                       linearization, steps, fatigue, pipeline
 ├── conclusions.py      motor de reglas → hallazgos y recomendaciones
 ├── plots.py            gráficas matplotlib
-├── report/             informe HTML (Jinja2), Excel, JSON
-├── samples.py          datos sintéticos (Kirsch, Lamé) para pruebas
+├── report/             informe HTML (Jinja2), Excel con gráficas, JSON
+├── samples.py          datos sintéticos (Kirsch, Lamé, voladizo OptiStruct)
 ├── cli.py              línea de comandos
-└── app.py              aplicación Streamlit
+├── ui/                 interfaz de ventanas (marco, vistas, diálogos, estado, tema)
+└── app.py              punto de entrada de la aplicación Streamlit
 ```
 
 ## Tests
@@ -118,7 +127,8 @@ Los tests validan las fórmulas frente a soluciones analíticas: Kt = 3 de Kirsc
 - Con resultados nodales, «% de nodos» no equivale a «% de volumen» (salvo si se exporta el volumen de elemento).
 - La biblioteca de materiales es orientativa: verifica norma, espesor y certificado.
 - El lector `.frd` solo admite ASCII y el `.rpt`, el formato tabular de Abaqus/CAE. Se han validado con ficheros sintéticos que siguen la especificación de cada formato; si un fichero real falla, exporta a CSV como alternativa y abre una incidencia.
-- Los formatos nativos `.cwr` (SOLIDWORKS) y `.h3d` (Altair) son propietarios y sin especificación pública: no se leen. Para OptiStruct, pide salida OP2; para SOLIDWORKS, usa la extracción por API o los listados.
+- Los formatos nativos `.cwr` (SOLIDWORKS), `.h3d` (HyperView) y `.res` (HyperMesh) son propietarios y sin especificación pública: no se leen. Para OptiStruct, pide salida OP2 u OPTI (`.disp`, `.strs`…); para SOLIDWORKS, usa la extracción por API o los listados.
+- Los lectores ASCII de OptiStruct (`.disp`, `.strs`, `.spcf`…) y del `.out` se han escrito a partir de la descripción publicada por Altair y se han probado con ficheros sintéticos, no con salidas reales de OptiStruct. El lector valida lo que lee (filas por bloque, coherencia de von Mises) y el `.out` se interpreta de forma heurística. El lector OP2 sí se ha probado con un OP2 real de OptiStruct (`tests/data`).
 - El lector OP2 se ha probado con OP2 binarios escritos con pyNastran en formatos OptiStruct, NX y MSC. La extracción de SOLIDWORKS se ha probado con una API simulada, no contra SOLIDWORKS. Por eso valida la estructura de los datos que recibe y se detiene si no es coherente. Ver [formatos](docs/formatos_entrada.md#8-solidworks-simulation).
 - La fatiga se evalúa con tensión equivalente con signo (cargas proporcionales). No se hace análisis de plano crítico ni de soldaduras (IIW/EC3).
 

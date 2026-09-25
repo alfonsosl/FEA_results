@@ -9,6 +9,8 @@ conclusiones tenga algo que detectar.
 * :func:`plate_with_hole` — placa con agujero circular a tracción (Kirsch, Kt = 3).
 * :func:`thick_cylinder_path` — SCL radial de un cilindro de pared gruesa (Lamé).
 * :func:`nonlinear_steps` — análisis multipaso con pérdida de rigidez.
+* :func:`optistruct_cantilever` — conjunto ``.fem/.disp/.strs/.spcf/.out`` de
+  OptiStruct para una viga en voladizo (Euler-Bernoulli).
 * :func:`write_all` — escribe todos los ficheros de ejemplo en una carpeta,
   incluidos ``.rpt`` (Abaqus) y ``.frd`` (CalculiX) sintéticos.
 """
@@ -246,6 +248,123 @@ def write_all(folder: str | Path) -> dict[str, Path]:
 
     out["fatiga_max"] = folder / "fatiga_caso_max.csv"
     plate_with_hole(h=4.0, sigma=100.0, singularity=1.0).to_csv(out["fatiga_max"], index=False, float_format=fmt)
+    for k, v in optistruct_cantilever(folder / "optistruct").items():
+        out[f"optistruct_{k}"] = v
     out["fatiga_min"] = folder / "fatiga_caso_min.csv"
     plate_with_hole(h=4.0, sigma=20.0, singularity=1.0).to_csv(out["fatiga_min"], index=False, float_format=fmt)
+    return out
+
+
+# --------------------------------------------------------------------------
+# Conjunto de ficheros de Altair OptiStruct (sintético, analítico)
+# --------------------------------------------------------------------------
+def _fx(*vals) -> str:
+    """Tarjeta Nastran en campo corto (8 caracteres)."""
+    out = f"{str(vals[0]):<8}"
+    for v in vals[1:]:
+        s = f"{v:.6g}" if isinstance(v, float) else str(v)
+        if isinstance(v, float) and "." not in s and "e" not in s:
+            s += "."
+        out += f"{s:>8}"[:8]
+    return out
+
+
+def optistruct_cantilever(folder: str | Path, L: float = 200.0, b: float = 20.0, h: float = 20.0,
+                          P: float = -1000.0, E: float = 210000.0, nx: int = 20, ny: int = 4, nz: int = 2,
+                          name: str = "voladizo") -> dict[str, Path]:
+    """Viga en voladizo de CHEXA con resultados de Euler-Bernoulli en formato OptiStruct.
+
+    Genera ``.fem`` (modelo), ``.disp``, ``.strs``, ``.spcf`` (ASCII OPTI) y un
+    ``.out`` resumido. Carga ``P`` [N] en dirección Y en el extremo libre
+    (x = L), empotramiento en x = 0. Solución:
+
+    * σxx = −P (L − x) y / Iz,  τxy = P/(2·Iz)·(h²/4 − y²)
+    * v(x) = P x² (3L − x) / (6 E Iz)
+    """
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    Iz = b * h**3 / 12
+    xs, ys, zs = np.linspace(0, L, nx + 1), np.linspace(-h / 2, h / 2, ny + 1), np.linspace(-b / 2, b / 2, nz + 1)
+    nid = {}
+    grids = []
+    k = 1
+    for i, x in enumerate(xs):
+        for j, y in enumerate(ys):
+            for m, z in enumerate(zs):
+                nid[i, j, m] = k
+                grids.append((k, x, y, z))
+                k += 1
+    elems = []
+    e = 1
+    for i in range(nx):
+        for j in range(ny):
+            for m in range(nz):
+                ns = [nid[i, j, m], nid[i + 1, j, m], nid[i + 1, j + 1, m], nid[i, j + 1, m],
+                      nid[i, j, m + 1], nid[i + 1, j, m + 1], nid[i + 1, j + 1, m + 1], nid[i, j + 1, m + 1]]
+                elems.append((e, ns))
+                e += 1
+    tip = [n for (i, j, m), n in nid.items() if i == nx]
+    root = [n for (i, j, m), n in nid.items() if i == 0]
+
+    fem = ["$ Modelo sintético generado por fea_results (viga en voladizo)", "DISPLACEMENT(OPTI) = ALL",
+           "STRESS(OPTI) = ALL", "SPCFORCE(OPTI) = ALL", "SUBCASE       1", "  LABEL = Carga en extremo",
+           "  SPC =        1", "  LOAD =        2", "BEGIN BULK"]
+    fem += [_fx("GRID", n, "", float(x), float(y), float(z)) for n, x, y, z in grids]
+    for eid, ns in elems:
+        fem.append(_fx("CHEXA", eid, 1, *ns[:6]) + "+E" + str(eid))
+        fem.append(_fx("+E" + str(eid), *ns[6:]))
+    fem += [_fx("PSOLID", 1, 1), _fx("MAT1", 1, E, "", 0.3, 7.85e-9)]
+    fem += [_fx("FORCE", 2, n, 0, P / len(tip), 0.0, 1.0, 0.0) for n in tip]
+    for i in range(0, len(root), 6):  # SPC1 en campo corto: 6 nodos por tarjeta
+        fem.append(_fx("SPC1", 1, 123456, *root[i:i + 6]))
+    fem.append("ENDDATA")
+
+    # Resultados analíticos
+    def fmt_row(vals):
+        return f"{int(vals[0]):>8}" + "".join(f"{v:>14.6E}" for v in vals[1:])
+
+    disp_rows = []
+    for n, x, y, z in grids:
+        v = P * x**2 * (3 * L - x) / (6 * E * Iz)
+        theta = P * x * (2 * L - x) / (2 * E * Iz)
+        disp_rows.append(fmt_row([n, -y * theta, v, 0.0, 0.0, 0.0, theta]))
+    xyz = {n: np.array([x, y, z]) for n, x, y, z in grids}
+    strs_rows = []
+    for eid, ns in elems:
+        c = np.mean([xyz[n] for n in ns], axis=0)
+        sxx = -P * (L - c[0]) * c[1] / Iz
+        txy = P / (2 * Iz) * (h**2 / 4 - c[1] ** 2)
+        vm = float(np.sqrt(sxx**2 + 3 * txy**2))
+        strs_rows.append(fmt_row([eid, vm, sxx, 0.0, 0.0, txy, 0.0, 0.0]))
+    spcf_rows = [fmt_row([n, 0.0, -P / len(root), 0.0, 0.0, 0.0, 0.0]) for n in root]
+
+    def opti(rows, n):
+        return "\n".join([f"ITERATION {0:>10}{1:>10}", f"{1:>10}{n:>10}      LOAD", *rows]) + "\n"
+
+    out = {
+        "fem": folder / f"{name}.fem", "disp": folder / f"{name}.disp", "strs": folder / f"{name}.strs",
+        "spcf": folder / f"{name}.spcf", "out": folder / f"{name}.out",
+    }
+    out["fem"].write_text("\n".join(fem) + "\n", encoding="utf-8")
+    out["disp"].write_text(opti(disp_rows, len(disp_rows)), encoding="utf-8")
+    out["strs"].write_text(opti(strs_rows, len(strs_rows)), encoding="utf-8")
+    out["spcf"].write_text(opti(spcf_rows, len(spcf_rows)), encoding="utf-8")
+    mass = 7.85e-9 * L * b * h
+    out["out"].write_text("\n".join([
+        "  ********************************************************",
+        "  **  OptiStruct 2024.1  (fichero .out sintético de ejemplo)",
+        "  ********************************************************",
+        "",
+        f"  Number of grids              : {len(grids)}",
+        f"  Number of elements           : {len(elems)}",
+        "",
+        "  *** WARNING # 1234 (ejemplo)",
+        "      Element quality check: aspect ratio above warning limit for 0 elements.",
+        "",
+        f"  Total Mass       =  {mass:.6E}",
+        f"  Total Volume     =  {L * b * h:.6E}",
+        f"  Subcase 1 Compliance =  {abs(P) * abs(P * L**3 / (3 * E * Iz)) / 2:.6E}",
+        "",
+        "  ANALYSIS COMPLETED.",
+    ]) + "\n", encoding="utf-8")
     return out

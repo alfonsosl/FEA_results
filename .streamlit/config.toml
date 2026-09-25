@@ -1,0 +1,14 @@
+# Tema de la aplicación cuando se lanza con `streamlit run src/fea_results/app.py`
+# desde la raíz del repositorio (`fea-results app` aplica el mismo tema por línea de comandos).
+[theme]
+base = "light"
+primaryColor = "#2a78d6"
+backgroundColor = "#eef2f7"
+secondaryBackgroundColor = "#f7f9fc"
+textColor = "#0b0b0b"
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
