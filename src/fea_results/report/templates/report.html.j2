@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }}</title>
+<style>
+:root {
+  --page: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
+  --line: #e1e0d9; --accent: #2a78d6;
+  --ok: #0ca30c; --warning: #c98500; --critical: #d03b3b; --info: #2a78d6;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --page: #0d0d0d; --surface: #1a1a19; --ink: #ffffff; --ink-2: #c3c2b7; --line: #2c2c2a; --accent: #3987e5;
+    --info: #3987e5;
+  }
+  :root:not([data-theme="light"]) img.fig { background: #fcfcfb; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink);
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 64px; }
+header h1 { font-size: 24px; margin: 0 0 4px; }
+.meta { color: var(--ink-2); font-size: 13px; }
+section { background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+  padding: 16px 20px; margin: 16px 0; }
+h2 { font-size: 17px; margin: 0 0 12px; }
+h3 { font-size: 14px; margin: 16px 0 8px; color: var(--ink-2); }
+.status { display: flex; gap: 14px; align-items: center; }
+.badge { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 12px;
+  padding: 3px 10px; border-radius: 999px; border: 1.5px solid currentColor; white-space: nowrap; }
+.badge.ok { color: var(--ok); } .badge.warning { color: var(--warning); }
+.badge.critical { color: var(--critical); } .badge.info { color: var(--info); }
+.big { font-size: 15px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-top: 14px; }
+.kpi { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.kpi .v { font-size: 22px; font-weight: 700; }
+.kpi .l { color: var(--ink-2); font-size: 12px; }
+.finding { border-left: 3px solid var(--line); padding: 8px 12px; margin: 10px 0; }
+.finding.critical { border-color: var(--critical); } .finding.warning { border-color: var(--warning); }
+.finding.ok { border-color: var(--ok); } .finding.info { border-color: var(--info); }
+.finding .t { font-weight: 700; } .finding .c { color: var(--muted); font-size: 12px; }
+.finding .r { color: var(--ink-2); margin-top: 4px; }
+.scroll { overflow-x: auto; }
+table.tbl { border-collapse: collapse; font-size: 12px; width: 100%; font-variant-numeric: tabular-nums; }
+table.tbl th, table.tbl td { border-bottom: 1px solid var(--line); padding: 5px 8px; text-align: right; white-space: nowrap; }
+table.tbl th { color: var(--ink-2); font-weight: 600; }
+table.tbl td:first-child, table.tbl th:first-child { text-align: left; }
+.figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; }
+@media (max-width: 520px) { .figs { grid-template-columns: 1fr; } }
+figure { margin: 0; } figure img { width: 100%; height: auto; border-radius: 6px; }
+figcaption { font-size: 12px; color: var(--ink-2); margin-top: 4px; }
+dl.kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; font-size: 13px; }
+dl.kv dt { color: var(--ink-2); }
+.note { font-size: 12px; color: var(--muted); }
+@media print { section { break-inside: avoid; } body { background: #fff; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>{{ title }}</h1>
+  <div class="meta">{% if project %}{{ project }} · {% endif %}{{ date }}{% if author %} · {{ author }}{% endif %} · Fichero: {{ source }}</div>
+</header>
+
+<section>
+  <h2>Resumen ejecutivo</h2>
+  <div class="status">
+    <span class="badge {{ status }}">{% if status == 'ok' %}✔{% elif status == 'warning' %}▲{% else %}✖{% endif %} {{ status_text }}</span>
+    <span class="big">{{ summary }}</span>
+  </div>
+  <div class="kpis">
+    {% if safety %}
+    <div class="kpi"><div class="v">{{ '%.2f' % (safety.min_sf_yield if safety.min_sf_yield is not none else safety.min_sf_ultimate) }}</div><div class="l">CS mínimo ({{ 'Sy' if safety.min_sf_yield is not none else 'Sut' }}) · requerido {{ safety.required }}</div></div>
+    <div class="kpi"><div class="v">{{ '%+.1f' % (100 * safety.margin) }} %</div><div class="l">Margen de seguridad</div></div>
+    {% if safety.max_equivalent is not none %}<div class="kpi"><div class="v">{{ '%.4g' % safety.max_equivalent }}</div><div class="l">σ equivalente máx. [MPa]</div></div>{% endif %}
+    {% if safety.pct_yielded is not none %}<div class="kpi"><div class="v">{{ '%.2f' % safety.pct_yielded }} %</div><div class="l">Puntos por encima de Sy</div></div>{% endif %}
+    {% endif %}
+    <div class="kpi"><div class="v">{{ n_points }}</div><div class="l">{{ entity }}s analizados{% if n_steps > 1 %} · {{ n_steps }} pasos{% endif %}</div></div>
+  </div>
+</section>
+
+<section>
+  <h2>Conclusiones y recomendaciones</h2>
+  {% for f in findings %}
+  <div class="finding {{ f.severity }}">
+    <div><span class="badge {{ f.severity }}">{{ f.label }}</span> <span class="t">{{ f.title }}</span> <span class="c">· {{ f.category }}</span></div>
+    <div>{{ f.detail }}</div>
+    {% if f.recommendation %}<div class="r">→ {{ f.recommendation }}</div>{% endif %}
+  </div>
+  {% endfor %}
+  <p class="note">Conclusiones generadas por reglas documentadas (docs/motor_conclusiones.md). Son una ayuda a la revisión y no sustituyen el criterio del ingeniero ni la normativa aplicable.</p>
+</section>
+
+<section>
+  <h2>Gráficas</h2>
+  <div class="figs">
+  {% for t, d, img in figures %}
+    <figure><img class="fig" alt="{{ t }}" src="data:image/png;base64,{{ img }}"><figcaption><b>{{ t }}.</b> {{ d }}</figcaption></figure>
+  {% endfor %}
+  </div>
+</section>
+
+{% if hotspots_html %}
+<section>
+  <h2>Zonas críticas</h2>
+  <div class="scroll">{{ hotspots_html | safe }}</div>
+  <p class="note">«Caída a vecinos» = 1 − (media de los k vecinos / pico). χ* = gradiente relativo aproximado. «Sospechosa» indica pico junto a un apoyo o pico aislado con caída &gt; 30 %: confirme con un estudio de convergencia.</p>
+</section>
+{% endif %}
+
+<section>
+  <h2>Estadística de campos{% if governing_step is not none %} (paso determinante: {{ governing_step }}){% endif %}</h2>
+  <div class="scroll">{{ stats_html | safe }}</div>
+  <h3>Valores máximos</h3>
+  <div class="scroll">{{ top_html | safe }}</div>
+</section>
+
+{% if steps_html %}
+<section><h2>Resumen por paso</h2><div class="scroll">{{ steps_html | safe }}</div></section>
+{% endif %}
+
+{% if reactions_html %}
+<section><h2>Reacciones</h2><div class="scroll">{{ reactions_html | safe }}</div>
+{% if equilibrium_html %}<h3>Comprobación de equilibrio</h3><div class="scroll">{{ equilibrium_html | safe }}</div>{% endif %}
+</section>
+{% endif %}
+
+{% for t, html in extra_tables %}
+<section><h2>{{ t }}</h2><div class="scroll">{{ html | safe }}</div></section>
+{% endfor %}
+
+<section>
+  <h2>Datos de entrada e hipótesis</h2>
+  <dl class="kv">
+    <dt>Fichero</dt><dd>{{ source }}</dd>
+    <dt>Entidad</dt><dd>{{ entity }}</dd>
+    <dt>Campos</dt><dd>{{ fields | join(', ') }}</dd>
+    <dt>Campos derivados</dt><dd>{{ derived | join(', ') if derived else '—' }}</dd>
+    <dt>Unidades originales</dt><dd>tensión: {{ units.get('stress') or 'MPa (supuesta)' }} · longitud: {{ units.get('length') or 'mm (supuesta)' }} · fuerza: {{ units.get('force') or 'N (supuesta)' }} → normalizadas a N-mm-MPa</dd>
+    <dt>Campo evaluado</dt><dd>{{ config.field }}</dd>
+    <dt>Tipo de análisis</dt><dd>{{ config.analysis_type }}</dd>
+    <dt>CS requerido</dt><dd>{{ config.required_sf }}</dd>
+    {% if config.max_displacement %}<dt>Desplazamiento admisible</dt><dd>{{ config.max_displacement }} mm</dd>{% endif %}
+    {% if material %}
+    <dt>Material</dt><dd>{{ material.name }} — Sy = {{ material.yield_strength or '—' }} MPa, Sut = {{ material.ultimate_strength or '—' }} MPa{% if material.compressive_strength %}, Suc = {{ material.compressive_strength }} MPa{% endif %} ({{ material.basis }})</dd>
+    {% endif %}
+    {% if safety %}<dt>Criterio de fallo</dt><dd>{{ safety.criterion_label }}</dd>{% endif %}
+  </dl>
+  <h3>Correspondencia de columnas</h3>
+  <dl class="kv">{% for k, v in mapping.items() %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% endfor %}</dl>
+</section>
+
+<p class="note">Generado con fea-results. Metodología y referencias: docs/fundamentos_teoricos.md.</p>
+</main>
+</body>
+</html>

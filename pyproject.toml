@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fea-results"
+version = "0.1.0"
+description = "Post-procesado analítico de resultados MEF/FEA: estadísticas, coeficientes de seguridad, zonas críticas, convergencia, linealización, fatiga y conclusiones automáticas."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "numpy>=1.24",
+    "pandas>=2.0",
+    "scipy>=1.10",
+    "matplotlib>=3.7",
+    "jinja2>=3.1",
+    "openpyxl>=3.1",
+]
+
+[project.optional-dependencies]
+app = ["streamlit>=1.46"]
+altair = ["pyNastran>=1.4"]
+solidworks = ["pywin32>=306; sys_platform == 'win32'"]
+dev = ["pytest>=7"]
+
+[project.scripts]
+fea-results = "fea_results.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+fea_results = ["data/*.json", "report/templates/*.j2"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 130
+src = ["src"]
