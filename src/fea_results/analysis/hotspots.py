@@ -70,9 +70,12 @@ def top_n(rs: ResultSet, field: str, n: int = 10, largest: bool = True) -> pd.Da
 
 
 def constrained_mask(rs: ResultSet, rel_tol: float = 1e-6) -> np.ndarray:
-    """Nodos con reacción no nula (se consideran apoyos)."""
+    """Nodos con reacción no nula (apoyos). Sin reacciones, usa los nodos SPC del modelo (``.fem``)."""
     cols = [c for c in ("rfx", "rfy", "rfz", "rf") if c in rs.data]
     if not cols:
+        ids = rs.metadata.get("constrained_ids")
+        if ids and "id" in rs.data and rs.entity == "node":
+            return rs.data["id"].isin(set(ids)).to_numpy()
         return np.zeros(len(rs), dtype=bool)
     rf = np.abs(rs.data[cols].fillna(0).to_numpy(float)).max(axis=1)
     if rf.max() <= 0:

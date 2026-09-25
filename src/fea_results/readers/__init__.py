@@ -14,6 +14,9 @@ Extensión                   Lector
 ``.frd``                    :mod:`~fea_results.readers.frd`
 ``.op2``                    :mod:`~fea_results.readers.nastran_op2`
                             (Altair OptiStruct, MSC/Simcenter Nastran)
+``.disp .strs .spcf …``     :mod:`~fea_results.readers.optistruct_ascii`
+``.fem .out`` (+ lo anterior) :mod:`~fea_results.readers.altair`
+                            (conjunto de ficheros de OptiStruct)
 ==========================  ==============================================
 
 Además:
@@ -36,7 +39,9 @@ from fea_results.readers.abaqus_rpt import read_abaqus_rpt
 from fea_results.readers.frd import read_frd
 from fea_results.readers.tabular import canonicalize, read_table
 
-__all__ = ["load", "load_many", "load_solidworks_study", "from_dataframe", "read_table", "read_abaqus_rpt",
+from fea_results.readers.altair import load_altair  # noqa: E402
+
+__all__ = ["load", "load_altair", "load_many", "load_solidworks_study", "from_dataframe", "read_table", "read_abaqus_rpt",
            "read_frd"]
 
 
@@ -128,6 +133,11 @@ def load(
     """
     name = getattr(path, "name", str(path))
     ext = Path(name).suffix.lower()
+    from fea_results.readers.altair import ALTAIR_RESULT_EXTS, UNREADABLE, load_altair
+
+    if fmt is None and (ext in ALTAIR_RESULT_EXTS or ext in UNREADABLE or ext in (".fem", ".bdf", ".nas", ".out")):
+        return load_altair([path], location=location, stress_unit=stress_unit, length_unit=length_unit,
+                           force_unit=force_unit, derive=derive)
     fmt = fmt or {".rpt": "rpt", ".frd": "frd", ".op2": "op2"}.get(ext, "table")
 
     meta: dict = {}
@@ -167,13 +177,20 @@ def load(
 
 
 def load_many(paths: list, *, stress_unit: str | None = None, length_unit: str | None = None,
-              force_unit: str | None = None, derive: bool = True) -> ResultSet:
+              force_unit: str | None = None, derive: bool = True, location: str = "node") -> ResultSet:
     """Combina varios ficheros tabulares del mismo modelo por número de nodo/elemento.
 
     Útil cuando el programa exporta cada resultado por separado (listados de
     SOLIDWORKS, exportaciones de ANSYS Workbench o HyperView). Cada fichero
-    convierte sus propias unidades antes de unirse.
+    convierte sus propias unidades antes de unirse. Si la lista contiene
+    ficheros de OptiStruct (``.fem``, ``.disp``, ``.strs``, ``.out``…) se usa
+    :func:`fea_results.readers.altair.load_altair`.
     """
+    from fea_results.readers.altair import is_altair_set, load_altair
+
+    if is_altair_set(paths):
+        return load_altair(paths, stress_unit=stress_unit, length_unit=length_unit, force_unit=force_unit,
+                           derive=derive, location=location)
     from fea_results.readers.solidworks import read_list_files
 
     kw = {"stress_unit": stress_unit, "length_unit": length_unit, "force_unit": force_unit}

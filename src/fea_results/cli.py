@@ -102,7 +102,8 @@ def cmd_analyze(a) -> int:
     else:
         from fea_results.readers import load_many
 
-        rs = load_many(a.files, stress_unit=a.stress_unit, length_unit=a.length_unit, force_unit=a.force_unit)
+        rs = load_many(a.files, stress_unit=a.stress_unit, length_unit=a.length_unit, force_unit=a.force_unit,
+                       location=a.location)
     return _analyze_and_report(rs, a)
 
 
@@ -237,9 +238,14 @@ def cmd_samples(a) -> int:
     return 0
 
 
+APP_THEME = ["--theme.base", "light", "--theme.primaryColor", "#2a78d6", "--theme.backgroundColor", "#eef2f7",
+             "--theme.secondaryBackgroundColor", "#f7f9fc", "--theme.textColor", "#0b0b0b",
+             "--browser.gatherUsageStats", "false", "--client.toolbarMode", "minimal"]
+
+
 def cmd_app(a) -> int:
     app = Path(__file__).with_name("app.py")
-    return subprocess.call([sys.executable, "-m", "streamlit", "run", str(app), *a.extra])
+    return subprocess.call([sys.executable, "-m", "streamlit", "run", str(app), *APP_THEME, *a.extra])
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -251,7 +257,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("files", nargs="+", metavar="FICHERO",
                    help="uno o varios ficheros; varios se combinan por nº de nodo (listados separados)")
     s.add_argument("--location", choices=["node", "element"], default="node",
-                   help="OP2: tensiones promediadas en nodos o por elemento")
+                   help="OP2 y OptiStruct: tensiones promediadas en nodos o por elemento")
     s.add_argument("--deck", help="OP2: fichero .fem/.bdf con la geometría si el OP2 no la incluye")
     _add_report_options(s)
     _add_material(s)

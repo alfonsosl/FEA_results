@@ -81,7 +81,8 @@ def _vref(ax, refs: dict[str, float] | None, orientation: str = "v") -> None:
         if orientation == "v":
             ax.axvline(val, color=c, lw=1.2, ls="--")
             ax.annotate(f"{label} = {val:.4g}", xy=(val, 1), xycoords=("data", "axes fraction"),
-                        xytext=(3, -3), textcoords="offset points", va="top", ha="left", fontsize=8, color=INK_2)
+                        xytext=(3, -3 - 11 * k), textcoords="offset points", va="top", ha="left", fontsize=8,
+                        color=INK_2)  # desplazamiento vertical por línea: las etiquetas no se solapan
         else:
             ax.axhline(val, color=c, lw=1.2, ls="--")
             ax.annotate(f"{label} = {val:.4g}", xy=(1, val), xycoords=("axes fraction", "data"),

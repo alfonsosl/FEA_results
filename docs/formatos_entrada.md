@@ -103,6 +103,8 @@ Los campos derivados se indican en el informe («Campos derivados»).
 
 ## 7. Altair OptiStruct y Nastran: `.op2`
 
+> Para abrir el `.op2` junto con el `.fem`, los ASCII y el `.out` de OptiStruct, ver también la [§10](#10-altair-optistruct-conjunto-de-ficheros). El lector se ha probado con un OP2 real de OptiStruct (`tests/data/optistruct_hm14.op2`, de los modelos de prueba de pyNastran).
+
 Lector: `fea_results/readers/nastran_op2.py`, basado en [pyNastran](https://github.com/SteveDoyle2/pyNastran). Instálalo con `pip install "fea-results[altair]"`. **Requiere Python 3.10–3.12**: pyNastran 1.4.x depende de `numpy<2`, que no existe para Python ≥ 3.13 (ver README).
 
 **Cómo obtener el OP2 en OptiStruct.** Pide salida OP2 en el `.fem` (control de salida `OUTPUT,OP2`, o desde HyperMesh en *Analysis → Control cards → OUTPUT*). Pide también `DISPLACEMENT`, `SPCFORCE` y `STRESS` en el subcaso. Revisa la sintaxis exacta en la ayuda de tu versión de OptiStruct.
@@ -190,3 +192,46 @@ Cada listado convierte sus propias unidades (p. ej. `N/m^2` → MPa) antes de co
 ## 9. Combinar varios ficheros (`load_many`)
 
 `fr.readers.load_many([...])` o `fea-results analyze F1 F2 …` sirven para cualquier programa que exporte cada resultado por separado (ANSYS Workbench, HyperView, SOLIDWORKS…). Se unen por `id`. Si una columna aparece en varios ficheros, se conserva la del primero.
+
+## 10. Altair OptiStruct: conjunto de ficheros
+
+Lector: `fea_results/readers/altair.py` (función `load_altair`, usada automáticamente al abrir varios ficheros de OptiStruct a la vez). No necesita pyNastran salvo para el `.op2`.
+
+| Fichero | Qué se obtiene | Lector |
+|---|---|---|
+| `.fem` (`.bdf`, `.nas`, `.dat`) | Nodos (con `CORD2R/C/S`), elementos y conectividad, `MAT1` (E, ν, ρ, ST/SC/SS), propiedades, cargas `FORCE`/`MOMENT` y combinaciones `LOAD`, apoyos `SPC`/`SPC1`, subcasos, volumen y masa estimados. Sigue los `INCLUDE`. | `bulk_data.py` |
+| `.op2` | Resultados binarios completos | `nastran_op2.py` (pyNastran) |
+| `.disp` | ux, uy, uz, rx, ry, rz | `optistruct_ascii.py` |
+| `.spcf` / `.mpcf` | Reacciones y momentos en apoyos / fuerzas MPC | `optistruct_ascii.py` |
+| `.strs` | von Mises y componentes por elemento (sólidos y láminas) | `optistruct_ascii.py` |
+| `.strn` | Deformación equivalente y componentes | `optistruct_ascii.py` |
+| `.dens` | Densidad por elemento (optimización topológica) | `optistruct_ascii.py` |
+| `.out` | Versión, errores, avisos, masa, volumen, compliance, tablas de modos | `optistruct_ascii.read_out` (heurístico) |
+| `.h3d`, `.res` | **No legibles**: formatos propietarios | — |
+| `.stat`, `.hgdata`, `.mvw`, `.html`… | No contienen resultados de tensiones | — |
+
+**Cómo pedir los ficheros ASCII en OptiStruct** (en el *case control* del `.fem`):
+
+```
+DISPLACEMENT(OPTI) = ALL
+STRESS(OPTI) = ALL
+SPCFORCE(OPTI) = ALL
+```
+
+Revisa la sintaxis exacta y las opciones de formato en la ayuda de tu versión.
+
+**Qué se hace al combinar los ficheros**
+
+1. Los resultados por elemento (`.strs`) se **promedian en los nodos** con la conectividad del `.fem`. En sólidos se promedian las componentes y se recalculan von Mises y las principales. En láminas se promedian los invariantes, porque las componentes están en el sistema de cada elemento. Con `location="element"` (o *Tensiones en: Elementos* en la app) se usan los centroides.
+2. Las coordenadas salen del `.fem`.
+3. Los nodos `SPC` se marcan como apoyos. La detección de singularidades junto a apoyos funciona aunque no haya reacciones.
+4. Si el modelo solo tiene cargas `FORCE`/`MOMENT` (sin `PLOAD4`, `GRAV`…) y un único conjunto de carga, su resultante se usa para **comprobar el equilibrio** con las reacciones del `.spcf` sin introducir nada a mano.
+5. Los errores del `.out` aparecen como avisos en las conclusiones. Su contenido completo está en la ventana *Modelo y registro*.
+
+**Formato OPTI y cómo se valida.** Cada bloque empieza con `ITERATION <n>` y, por subcaso, con una cabecera (subcaso, número de filas y tipo; `LOAD` = estático lineal). Solo se lee la **última iteración** (el diseño final de una optimización), salvo que se pida otra.
+
+- **Filas de `.strs`.** Las de sólido son `EID, vM, σx, σy, σz, τxy, τyz, τxz`. Las de lámina son `EID, vM, σx(Z1), σx(Z2), σy(Z1), σy(Z2), τxy(Z1), τxy(Z2)`.
+- **Cómo se distinguen.** Ambas tienen el mismo número de columnas. Se recalcula von Mises con las dos interpretaciones y se elige la que coincide con la columna del fichero; si está el `.fem`, prevalece el tipo real del elemento.
+- **Qué se comprueba.** El lector verifica el número de filas de cada bloque y cuenta los elementos incoherentes.
+
+> **Estado de verificación.** La estructura OPTI se ha implementado con la descripción publicada por Altair (la documentación completa no era accesible durante el desarrollo) y se ha probado con ficheros sintéticos coherentes con ella (`samples.optistruct_cantilever`, validado frente a Euler-Bernoulli). Si un fichero real no se lee o aparecen elementos incoherentes, el mensaje indica el bloque y la línea: envía una muestra para ajustar el lector. El `.out` es texto libre que cambia entre versiones, así que su lectura es heurística.

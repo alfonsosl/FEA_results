@@ -48,7 +48,7 @@ Con varios ficheros tabulares se combinan por número de nodo (listados separado
 | `--analysis-type nonlinear` | Indica que el análisis ya es no lineal (cambia las reglas de plastificación y NLGEOM) |
 | `--stress-unit Pa --length-unit m` | Unidades del fichero si no figuran en las cabeceras |
 | `-o informe` | Ruta base de salida (`informe.html`, `.xlsx`, `.json`) |
-| `--excel`, `--json` | Exportaciones adicionales |
+| `--excel`, `--json` | Exportaciones adicionales. El Excel incluye una hoja de resumen con colores, tablas formateadas, gráficas nativas (excedencia, valores máximos, pasos, carga-desplazamiento) y una hoja *Gráficas* con todas las figuras del informe |
 | `--strict` | Devuelve el código de salida 2 si hay hallazgos críticos (útil en scripts o integración continua) |
 | `--location node\|element` | Solo OP2: tensiones promediadas en nodos (por defecto) o por elemento |
 | `--deck modelo.fem` | Solo OP2: fichero de entrada para las coordenadas si el OP2 no trae la geometría |
@@ -109,19 +109,32 @@ fea-results app                # aplicación gráfica
 
 ## 3. Aplicación gráfica
 
-`fea-results app` abre la aplicación Streamlit en el navegador (por defecto, `http://localhost:8501`).
+`fea-results app` abre la aplicación en el navegador (por defecto, `http://localhost:8501`). La interfaz funciona como un escritorio de ventanas.
 
-- **Barra lateral**: fichero (o ejemplo), unidades, material, CS requerido, criterio, tipo de análisis y comprobaciones opcionales (desplazamiento admisible y equilibrio).
-- **Pestañas**:
-  - *Resumen*: veredicto, indicadores clave y conclusiones.
-  - *Estadística*: tabla por campo, curva de excedencia, histograma y los N valores más altos.
-  - *Resistencia*: CS por punto y curva acumulada.
-  - *Zonas críticas*: agrupación e indicadores de singularidad.
-  - *Multipaso*: resumen por paso, historia de un nodo y curva carga-desplazamiento.
-  - *Convergencia*: valores manuales o varios ficheros.
-  - *Linealización*: *path* exportado, segmento sobre el modelo o ejemplo.
-  - *Fatiga*: relación R o caso mínimo en otro fichero.
-  - *Informe*: descarga en HTML y Excel.
+**Elementos fijos**
+
+| Elemento | Función |
+|---|---|
+| Barra de aplicación (arriba) | Fichero activo y veredicto (✔ CUMPLE / ▲ REVISAR / ✖ NO CUMPLE). Botones **📂 Abrir**, **⚙️ Configurar** y **⬇ Exportar** |
+| Ventana *Abrir resultados* | Pestaña *Mis ficheros*: selección múltiple (se combinan por nodo), unidades y ubicación de tensiones (nodos o elementos). Pestaña *Ejemplos*: datos sintéticos listos para probar |
+| Ventana *Configuración del análisis* | Pestañas *Material* (biblioteca o personalizado), *Criterios* (CS requerido, criterio de fallo, tipo de análisis, campo principal) y *Comprobaciones* (desplazamiento admisible, carga aplicada para el equilibrio) |
+| Panel lateral | Navegación por módulos, agrupados en Proyecto, Resultados, Herramientas y Salida |
+| Barra de estado (abajo) | Fichero, número de nodos o elementos, pasos, unidades, material y CS requerido |
+
+**Módulos** (cada uno organizado en ventanas con barra de título)
+
+| Grupo | Módulo | Contenido |
+|---|---|---|
+| Proyecto | Resumen | Indicadores clave, conclusiones agrupadas por severidad, veredicto, curva de excedencia y zonas críticas |
+| | Datos de entrada | Fichero, unidades detectadas, correspondencia de columnas, tabla de resultados por grupos (tensiones, desplazamientos, reacciones…) con filtro por id y descarga CSV |
+| | Modelo y registro | Solo con Altair: modelo del `.fem` (nodos, elementos, materiales, subcasos, cargas) y registro del `.out` (errores, avisos, masa, modos) |
+| Resultados | Estadística | Tabla por familias de campos con unidades, excedencia, histograma, valores máximos y σ1–σ3 |
+| | Resistencia | CS mínimo, margen, distribución del CS y los 50 puntos más desfavorables |
+| | Zonas críticas | Tabla de zonas y una ventana por zona con sus indicadores |
+| | Multipaso | Resumen por paso (seleccionando magnitudes y estadístico), historia de un nodo y curva carga-desplazamiento |
+| Herramientas | Convergencia, Linealización ASME, Fatiga | Igual que en la línea de comandos |
+| Salida | Exportar | Informe HTML, Excel con gráficas, CSV normalizado y JSON |
+| | Ayuda y formatos | Formatos admitidos y qué se lee de cada fichero de Altair |
 
 ## 4. API de Python
 
@@ -174,7 +187,7 @@ Estas rutas pueden variar entre versiones. Compruébalas en la ayuda de tu versi
 | **ANSYS MAPDL** | `/POST1`, `PRNSOL,S,COMP` / `PRNSOL,S,PRIN` / `PRNSOL,U,COMP` / `PRRSOL` con salida redirigida (`/OUTPUT`), o `*VGET` + `*VWRITE` a CSV. |
 | **Abaqus/CAE** | *Report → Field Output*: elige la variable (S: Mises, componentes, principales; U; RF; COORD) y la posición *Unique Nodal*. Formato: *Layout: Table*. El `.rpt` se lee directamente. |
 | **SOLIDWORKS Simulation** | **Directo**: `fea-results solidworks` (Windows + SOLIDWORKS). **Listados**: resultado → *List Selected* / *List Stress, Displacement…* → *Save* (CSV), con coordenadas; pasa varios listados juntos a `analyze`. Ver [formatos §8](formatos_entrada.md#8-solidworks-simulation). |
-| **Altair OptiStruct / HyperWorks** | **Directo**: pide salida OP2 en el `.fem` (`OUTPUT,OP2`) y analiza el `.op2` (con `--deck modelo.fem` si no incluye la geometría). El `.h3d` no es legible fuera de Altair; como alternativa, exporta una tabla desde HyperView. Ver [formatos §7](formatos_entrada.md#7-altair-optistruct-y-nastran-op2). |
+| **Altair OptiStruct / HyperWorks** | **Directo**: abre juntos el `.fem` y los resultados, bien el `.op2` (`OUTPUT,OP2`), bien los ASCII `.disp`/`.strs`/`.spcf` (`DISPLACEMENT(OPTI)`, `STRESS(OPTI)`, `SPCFORCE(OPTI)`), y el `.out` si quieres. El `.h3d` no es legible fuera de Altair. Ver [formatos §7](formatos_entrada.md#7-altair-optistruct-y-nastran-op2) y [§10](formatos_entrada.md#10-altair-optistruct-conjunto-de-ficheros). |
 | **Nastran (MSC, Simcenter/NX)** | Analiza el `.op2` directamente (`PARAM,POST,-1` para incluir la geometría). |
 | **Inventor / Fusion 360 (Nastran)** | *Results → Export* a CSV. |
 | **CalculiX** | Usa el `.frd` ASCII directamente (`*NODE FILE` con `U, RF` y `*EL FILE` con `S`). |

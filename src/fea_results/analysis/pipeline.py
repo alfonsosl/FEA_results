@@ -108,8 +108,16 @@ def analyze(rs: ResultSet, material: Material | None = None, config: AnalysisCon
 
     if any(c in rs.data for c in ("rfx", "rfy", "rfz")):
         rep.reactions = reaction_totals(rs)
-        if cfg.applied_load is not None:
-            rep.equilibrium = equilibrium_check(rs, cfg.applied_load)
+        applied = cfg.applied_load
+        if applied is None and rs.metadata.get("applied_load") is not None:
+            # Resultante FORCE/MOMENT leída del modelo (.fem), en sus unidades de fuerza
+            from fea_results.model import FORCE_UNITS, unit_factor
+
+            f = unit_factor((rs.metadata.get("original_units") or {}).get("force"), FORCE_UNITS, "fuerza")
+            applied = tuple(v * f for v in rs.metadata["applied_load"])
+            rep.extra["applied_load_source"] = "modelo (.fem)"
+        if applied is not None:
+            rep.equilibrium = equilibrium_check(rs, applied)
 
     rep.findings = generate_findings(rep)
     return rep

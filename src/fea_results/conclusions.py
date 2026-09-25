@@ -210,8 +210,10 @@ def rule_equilibrium(rep: "AnalysisReport") -> list[Finding]:
         return []
     bad = eq[eq["cumple"] == "NO"]
     if bad.empty:
+        src = rep.extra.get("applied_load_source")
         return [Finding("ok", "Verificación", "Equilibrio de fuerzas correcto",
-                        "La suma de reacciones equilibra las cargas aplicadas (error ≤ 1 %).")]
+                        "La suma de reacciones equilibra las cargas aplicadas (error ≤ 1 %)"
+                        + (f"; carga aplicada leída del {src}." if src else "."))]
     return [Finding("critical", "Verificación", "Desequilibrio entre cargas y reacciones",
                     "Direcciones con error > 1 %: " + ", ".join(bad["dirección"]) + ".",
                     "Revise unidades, cargas no aplicadas, contactos sin converger, o si parte de la carga "

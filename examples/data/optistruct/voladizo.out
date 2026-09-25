@@ -1,0 +1,15 @@
+  ********************************************************
+  **  OptiStruct 2024.1  (fichero .out sintético de ejemplo)
+  ********************************************************
+
+  Number of grids              : 315
+  Number of elements           : 160
+
+  *** WARNING # 1234 (ejemplo)
+      Element quality check: aspect ratio above warning limit for 0 elements.
+
+  Total Mass       =  6.280000E-04
+  Total Volume     =  8.000000E+04
+  Subcase 1 Compliance =  4.761905E+02
+
+  ANALYSIS COMPLETED.

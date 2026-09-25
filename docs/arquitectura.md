@@ -32,6 +32,9 @@ fichero ──► readers.load ──► ResultSet (N-mm-MPa, columnas canónica
 | `readers/abaqus_rpt.py` | `.rpt` tabular de Abaqus/CAE | pandas |
 | `readers/frd.py` | `.frd` ASCII de CalculiX | pandas |
 | `readers/nastran_op2.py` | OP2 binario de OptiStruct/Nastran, promediado nodal, GRID de `.fem` | pyNastran (opcional) |
+| `readers/bulk_data.py` | `.fem`/`.bdf` de OptiStruct/Nastran sin dependencias: nodos, sistemas, elementos, MAT1, cargas, SPC, subcasos, masa | numpy, pandas |
+| `readers/optistruct_ascii.py` | Resultados ASCII OPTI (`.disp`, `.strs`, `.spcf`…) con validación; resumen `.out` | numpy, pandas |
+| `readers/altair.py` | Combina el conjunto de ficheros de OptiStruct; promedio elemento → nodo; carga aplicada y apoyos del modelo | — |
 | `readers/solidworks.py` | API COM de SOLIDWORKS Simulation con validación de estructura; combinación de listados | pywin32 (opcional, Windows) |
 | `analysis/derived.py` | Invariantes y equivalentes del tensor | numpy |
 | `analysis/statistics.py` | Descriptiva, excedencia, resumen por paso | numpy, pandas |
@@ -44,10 +47,16 @@ fichero ──► readers.load ──► ResultSet (N-mm-MPa, columnas canónica
 | `analysis/pipeline.py` | Orquestación → `AnalysisReport` | todos los anteriores |
 | `conclusions.py` | Reglas → `Finding` | — |
 | `plots.py` | Figuras matplotlib (backend Agg) | matplotlib |
-| `report/html.py` | Plantilla Jinja2 con figuras en base64; Excel; JSON | jinja2, openpyxl |
+| `report/html.py` | Plantilla Jinja2 con figuras en base64; JSON; `figure_specs` (figuras comunes a HTML y Excel) | jinja2 |
+| `report/excel.py` | Libro Excel: resumen con colores, tablas formateadas, gráficas nativas y hoja de figuras | openpyxl, pillow |
 | `samples.py` | Datos sintéticos analíticos | numpy |
 | `cli.py` | argparse, subcomandos | — |
-| `app.py` | Interfaz Streamlit | streamlit (opcional) |
+| `app.py` | Punto de entrada de la app | streamlit (opcional) |
+| `ui/main.py` | Marco: barra de aplicación, navegación (`st.navigation`), barra de estado | streamlit |
+| `ui/views.py` | Una función por módulo; contenido organizado en ventanas | streamlit |
+| `ui/dialogs.py` | Ventanas modales (`st.dialog`): abrir ficheros y configuración | streamlit |
+| `ui/state.py` | Estado de la sesión, ejemplos, caché de lectura y análisis | streamlit |
+| `ui/components.py`, `ui/theme.py` | Ventana, tablas agrupadas por familias con unidades, tarjetas; CSS del escritorio | streamlit |
 
 ## Decisiones de diseño
 
@@ -56,7 +65,8 @@ fichero ──► readers.load ──► ResultSet (N-mm-MPa, columnas canónica
 - **Funciones puras que devuelven figuras**: la misma figura sirve para la app, el informe y los scripts.
 - **Reglas transparentes y registrables**: cada conclusión es trazable a una función y un umbral documentados.
 - **Streamlit, pyNastran y pywin32 como dependencias opcionales**: el núcleo funciona en servidores o integración continua sin interfaz gráfica, y cada lector nativo solo exige lo que necesita.
-- **Validación en lugar de confianza** en las fuentes no verificables (API de SOLIDWORKS): los datos recibidos se contrastan con invariantes físicos (von Mises, principales, módulo del desplazamiento) antes de usarlos.
+- **Validación en lugar de confianza** en las fuentes no verificables (API de SOLIDWORKS, formato ASCII de OptiStruct): los datos recibidos se contrastan con invariantes físicos (von Mises, principales, módulo del desplazamiento) antes de usarlos.
+- **Interfaz de ventanas sobre Streamlit**: la app sigue siendo una web local (sin instalar un entorno gráfico nativo). El aspecto de escritorio se consigue con CSS, ventanas modales y navegación lateral. El estado vive en `st.session_state` y la lectura y el análisis se guardan en caché, así que cambiar de módulo no recalcula.
 
 ## Cómo ampliar
 
