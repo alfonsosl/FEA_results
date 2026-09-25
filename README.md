@@ -20,7 +20,7 @@ Todo se resume en un **informe HTML autocontenido** (más Excel y JSON) con un v
 
 ## Instalación
 
-Requiere Python ≥ 3.10.
+Requiere Python ≥ 3.10. **Si vas a leer OP2 de Altair OptiStruct/Nastran, usa Python 3.10–3.12** (ver abajo).
 
 ```bash
 git clone <repo> && cd FEA_results
@@ -32,9 +32,11 @@ Solo el núcleo (CLI y API): `pip install -e .`
 Lectores opcionales:
 
 ```bash
-pip install -e ".[altair]"       # OP2 de OptiStruct/Nastran (pyNastran)
+pip install -e ".[altair]"       # OP2 de OptiStruct/Nastran (pyNastran) — solo Python 3.10–3.12
 pip install -e ".[solidworks]"   # extracción directa de SOLIDWORKS (pywin32, solo Windows)
 ```
+
+> **OP2 y versión de Python.** pyNastran (1.4.1, la última versión publicada) exige `numpy<2`, y numpy 1.x no publica instaladores para Python 3.13 o superior. Si se fuerza, pip compila numpy desde el código fuente y el resultado falla al arrancar (`OverflowError: cannot convert longdouble infinity to integer`). Por eso, en Python ≥ 3.13 el extra `altair` no instala nada y el resto del programa funciona con normalidad. Para leer OP2, crea el entorno con Python 3.12: `py -3.12 -m venv .venv` en Windows.
 
 ## Uso rápido
 

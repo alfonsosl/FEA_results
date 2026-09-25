@@ -20,7 +20,9 @@ dependencies = [
 
 [project.optional-dependencies]
 app = ["streamlit>=1.46"]
-altair = ["pyNastran>=1.4"]
+# pyNastran 1.4.x exige numpy<2, que no tiene ruedas (wheels) para Python ≥ 3.13:
+# en esas versiones el extra no instala nada para no romper numpy (ver README).
+altair = ["pyNastran>=1.4; python_version < '3.13'"]
 solidworks = ["pywin32>=306; sys_platform == 'win32'"]
 dev = ["pytest>=7"]
 
