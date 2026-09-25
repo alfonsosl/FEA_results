@@ -103,7 +103,7 @@ Los campos derivados se indican en el informe («Campos derivados»).
 
 ## 7. Altair OptiStruct y Nastran: `.op2`
 
-Lector: `fea_results/readers/nastran_op2.py`, basado en [pyNastran](https://github.com/SteveDoyle2/pyNastran). Instálalo con `pip install "fea-results[altair]"`.
+Lector: `fea_results/readers/nastran_op2.py`, basado en [pyNastran](https://github.com/SteveDoyle2/pyNastran). Instálalo con `pip install "fea-results[altair]"`. **Requiere Python 3.10–3.12**: pyNastran 1.4.x depende de `numpy<2`, que no existe para Python ≥ 3.13 (ver README).
 
 **Cómo obtener el OP2 en OptiStruct.** Pide salida OP2 en el `.fem` (control de salida `OUTPUT,OP2`, o desde HyperMesh en *Analysis → Control cards → OUTPUT*). Pide también `DISPLACEMENT`, `SPCFORCE` y `STRESS` en el subcaso. Revisa la sintaxis exacta en la ayuda de tu versión de OptiStruct.
 

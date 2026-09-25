@@ -64,8 +64,14 @@ def _require_pynastran():
     try:
         import pyNastran  # noqa: F401
     except ImportError as exc:  # pragma: no cover - depende del entorno
+        import sys
+
+        extra = ""
+        if sys.version_info >= (3, 13):
+            extra = (" pyNastran exige numpy<2, que no está disponible para Python ≥ 3.13: cree el entorno "
+                     "con Python 3.12 (py -3.12 -m venv .venv) para leer OP2.")
         raise ImportError(
-            "Para leer OP2 (OptiStruct/Nastran) instale pyNastran: pip install \"fea-results[altair]\""
+            "Para leer OP2 (OptiStruct/Nastran) instale pyNastran: pip install \"fea-results[altair]\"." + extra
         ) from exc
 
 

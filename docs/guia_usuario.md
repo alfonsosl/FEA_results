@@ -1,5 +1,21 @@
 # Guía de usuario
 
+## 0. Instalación en Windows (resumen)
+
+1. Instala **Python 3.12** desde python.org (marca «Add Python to PATH»). Python 3.12 es necesario para leer OP2 de Altair; para el resto sirve cualquier versión ≥ 3.10.
+2. Abre PowerShell **sin permisos de administrador**, para que empiece en tu carpeta de usuario y no en `C:\Windows\System32`, y trabaja en una carpeta propia:
+   ```powershell
+   cd $HOME\Documents
+   git clone https://github.com/alfonsosl/FEA_results.git
+   cd FEA_results
+   py -3.12 -m venv .venv
+   .venv\Scripts\activate
+   pip install -e ".[app,altair,solidworks]"
+   fea-results app
+   ```
+
+Si al arrancar aparece `OverflowError: cannot convert longdouble infinity to integer`, numpy se instaló mal por usar Python ≥ 3.13 junto con el extra `altair`. Borra la carpeta `.venv` y repite con Python 3.12.
+
 ## 1. Flujo de trabajo recomendado
 
 1. **Resuelve** el modelo en tu programa MEF como siempre.
