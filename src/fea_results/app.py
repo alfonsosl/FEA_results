@@ -52,6 +52,18 @@ def _load_bytes(data: bytes, name: str, su, lu, fu):
     return load(f, stress_unit=su, length_unit=lu, force_unit=fu)
 
 
+@st.cache_data(show_spinner="Combinando ficheros…")
+def _load_many_bytes(files: tuple, su, lu, fu):
+    from fea_results.readers import load_many
+
+    handles = []
+    for data, name in files:
+        f = io.BytesIO(data)
+        f.name = name
+        handles.append(f)
+    return load_many(handles, stress_unit=su, length_unit=lu, force_unit=fu)
+
+
 @st.cache_resource
 def _samples_dir() -> Path:
     from fea_results.samples import write_all
@@ -76,13 +88,19 @@ fu = _u(st.sidebar.selectbox("Unidad de fuerza", UNITS_F))
 
 rs = None
 if src == "Subir fichero":
-    up = st.sidebar.file_uploader("Resultados (.csv .txt .xlsx .rpt .frd)",
-                                  type=["csv", "txt", "dat", "tsv", "xlsx", "xls", "rpt", "frd"])
-    if up is not None:
+    ups = st.sidebar.file_uploader(
+        "Resultados (.csv .txt .xlsx .rpt .frd .op2)",
+        type=["csv", "txt", "dat", "tsv", "xlsx", "xls", "rpt", "frd", "op2"], accept_multiple_files=True,
+        help="Varios ficheros tabulares (p. ej. listados de SOLIDWORKS de tensiones y desplazamientos) se "
+             "combinan por número de nodo.")
+    if ups:
         try:
-            rs = _load_bytes(up.getvalue(), up.name, su, lu, fu)
+            if len(ups) == 1:
+                rs = _load_bytes(ups[0].getvalue(), ups[0].name, su, lu, fu)
+            else:
+                rs = _load_many_bytes(tuple((u.getvalue(), u.name) for u in ups), su, lu, fu)
         except Exception as exc:  # noqa: BLE001 - mostrar cualquier error de lectura
-            st.sidebar.error(f"No se pudo leer el fichero: {exc}")
+            st.sidebar.error(f"No se pudo leer: {exc}")
 else:
     d = _samples_dir()
     choice = st.sidebar.selectbox("Ejemplo", sorted(p.name for p in d.iterdir() if p.name != "cilindro_scl.csv"))

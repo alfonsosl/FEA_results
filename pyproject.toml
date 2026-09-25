@@ -20,6 +20,8 @@ dependencies = [
 
 [project.optional-dependencies]
 app = ["streamlit>=1.46"]
+altair = ["pyNastran>=1.4"]
+solidworks = ["pywin32>=306; sys_platform == 'win32'"]
 dev = ["pytest>=7"]
 
 [project.scripts]

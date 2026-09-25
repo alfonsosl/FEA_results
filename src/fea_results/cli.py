@@ -2,7 +2,8 @@
 
 Subcomandos::
 
-    fea-results analyze      FICHERO [opciones]   → informe HTML/Excel/JSON
+    fea-results analyze      FICHERO… [opciones]  → informe HTML/Excel/JSON (.csv .xlsx .rpt .frd .op2)
+    fea-results solidworks   [opciones]           → extrae un estudio de SOLIDWORKS e informa
     fea-results convergence  F1 F2 F3 [opciones]  → estudio de convergencia (GCI)
     fea-results linearize    SCL.csv [opciones]   → linealización ASME
     fea-results fatigue      MAX.csv [MIN.csv]    → coeficiente a fatiga
@@ -59,10 +60,29 @@ def _add_material(p: argparse.ArgumentParser) -> None:
     g.add_argument("--brittle", action="store_true", help="material frágil (Coulomb-Mohr)")
 
 
+def _add_report_options(p: argparse.ArgumentParser) -> None:
+    """Opciones de análisis e informe comunes a 'analyze' y 'solidworks'."""
+    p.add_argument("-o", "--out", default="informe_fea.html", help="ruta base del informe")
+    p.add_argument("-f", "--field", default="von_mises", help="campo a evaluar (por defecto von_mises)")
+    p.add_argument("--sf", type=float, default=1.5, help="coeficiente de seguridad requerido")
+    p.add_argument("--criterion", choices=["von_mises", "tresca", "rankine", "coulomb_mohr"])
+    p.add_argument("--top", type=int, default=10)
+    p.add_argument("--max-disp", type=float, help="desplazamiento admisible [mm]")
+    p.add_argument("--load", type=float, nargs=3, metavar=("FX", "FY", "FZ"), help="resultante de cargas aplicadas [N]")
+    p.add_argument("--analysis-type", choices=["linear", "nonlinear"], default="linear")
+    p.add_argument("--excel", action="store_true", help="exportar también a Excel")
+    p.add_argument("--json", action="store_true", help="exportar también un resumen JSON")
+    p.add_argument("--title", default="Informe de resultados MEF")
+    p.add_argument("--project", default="")
+    p.add_argument("--author", default="")
+    p.add_argument("--strict", action="store_true", help="código de salida 2 si hay hallazgos críticos (CI)")
+
+
 def _load(path, a):
     from fea_results.readers import load
 
-    return load(path, stress_unit=a.stress_unit, length_unit=a.length_unit, force_unit=a.force_unit)
+    return load(path, stress_unit=a.stress_unit, length_unit=a.length_unit, force_unit=a.force_unit,
+                location=getattr(a, "location", "node"), deck=getattr(a, "deck", None))
 
 
 def _print_findings(rep) -> None:
@@ -77,10 +97,34 @@ def _print_findings(rep) -> None:
 
 
 def cmd_analyze(a) -> int:
+    if len(a.files) == 1:
+        rs = _load(a.files[0], a)
+    else:
+        from fea_results.readers import load_many
+
+        rs = load_many(a.files, stress_unit=a.stress_unit, length_unit=a.length_unit, force_unit=a.force_unit)
+    return _analyze_and_report(rs, a)
+
+
+def cmd_solidworks(a) -> int:
+    from fea_results.readers import load_solidworks_study
+    from fea_results.readers.solidworks import _connect, list_studies
+
+    if a.list:
+        for i, name in enumerate(list_studies(_connect(a.model))):
+            print(f"{i}: {name}")
+        return 0
+    study = int(a.study) if a.study.isdigit() else a.study
+    rs = load_solidworks_study(a.model, study, step=a.step, unit_code=a.unit_code, stress_unit=a.stress_unit_sw,
+                               displacement_unit_code=a.disp_unit_code, displacement_unit=a.disp_unit,
+                               coords_file=a.coords)
+    return _analyze_and_report(rs, a)
+
+
+def _analyze_and_report(rs, a) -> int:
     from fea_results.analysis.pipeline import AnalysisConfig, analyze
     from fea_results.report import to_json, write_excel, write_html_report
 
-    rs = _load(a.file, a)
     cfg = AnalysisConfig(
         field=a.field, required_sf=a.sf, criterion=a.criterion, top_n=a.top,
         max_displacement=a.max_disp, applied_load=tuple(a.load) if a.load else None,
@@ -204,24 +248,29 @@ def build_parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="cmd", required=True)
 
     s = sub.add_parser("analyze", help="análisis completo e informe")
-    s.add_argument("file")
-    s.add_argument("-o", "--out", default="informe_fea.html", help="ruta base del informe")
-    s.add_argument("-f", "--field", default="von_mises", help="campo a evaluar (por defecto von_mises)")
-    s.add_argument("--sf", type=float, default=1.5, help="coeficiente de seguridad requerido")
-    s.add_argument("--criterion", choices=["von_mises", "tresca", "rankine", "coulomb_mohr"])
-    s.add_argument("--top", type=int, default=10)
-    s.add_argument("--max-disp", type=float, help="desplazamiento admisible [mm]")
-    s.add_argument("--load", type=float, nargs=3, metavar=("FX", "FY", "FZ"), help="resultante de cargas aplicadas [N]")
-    s.add_argument("--analysis-type", choices=["linear", "nonlinear"], default="linear")
-    s.add_argument("--excel", action="store_true", help="exportar también a Excel")
-    s.add_argument("--json", action="store_true", help="exportar también un resumen JSON")
-    s.add_argument("--title", default="Informe de resultados MEF")
-    s.add_argument("--project", default="")
-    s.add_argument("--author", default="")
-    s.add_argument("--strict", action="store_true", help="código de salida 2 si hay hallazgos críticos (CI)")
+    s.add_argument("files", nargs="+", metavar="FICHERO",
+                   help="uno o varios ficheros; varios se combinan por nº de nodo (listados separados)")
+    s.add_argument("--location", choices=["node", "element"], default="node",
+                   help="OP2: tensiones promediadas en nodos o por elemento")
+    s.add_argument("--deck", help="OP2: fichero .fem/.bdf con la geometría si el OP2 no la incluye")
+    _add_report_options(s)
     _add_material(s)
     _add_units(s)
     s.set_defaults(func=cmd_analyze)
+
+    s = sub.add_parser("solidworks", help="extraer un estudio de SOLIDWORKS Simulation (Windows) e informar")
+    s.add_argument("--model", help=".sldprt/.sldasm a abrir (por defecto, el documento activo)")
+    s.add_argument("--study", default="0", help="nombre o índice (base 0) del estudio")
+    s.add_argument("--list", action="store_true", help="solo listar los estudios")
+    s.add_argument("--step", type=int, help="paso de solución (por defecto, el último)")
+    s.add_argument("--unit-code", type=int, default=3, help="código de unidad de tensión de la API (3 = N/mm²)")
+    s.add_argument("--stress-unit-sw", default="MPa", help="unidad correspondiente a --unit-code")
+    s.add_argument("--disp-unit-code", type=int, help="código de unidad de desplazamiento (si se quieren leer)")
+    s.add_argument("--disp-unit", help="unidad correspondiente a --disp-unit-code (p. ej. mm)")
+    s.add_argument("--coords", help="listado CSV de SOLIDWORKS con coordenadas nodales")
+    _add_report_options(s)
+    _add_material(s)
+    s.set_defaults(func=cmd_solidworks, stress_unit=None, length_unit=None, force_unit=None)
 
     s = sub.add_parser("convergence", help="estudio de convergencia de malla (Richardson/GCI)")
     s.add_argument("files", nargs="*", help="ficheros de resultados de cada malla")

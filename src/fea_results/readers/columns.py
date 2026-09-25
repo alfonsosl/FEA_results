@@ -20,7 +20,8 @@ import unicodedata
 # cualquier signo de puntuación sustituido por un espacio).
 ALIASES: list[tuple[str, list[str]]] = [
     ("id", [r"^(node|nodo|element|elemento|elem)?\s*(number|numero|id|label|num|no|n)$",
-            r"^(nid|eid|nodeid|elementid|nodes|node|nodo|element|elemento)$"]),
+            r"^(nid|eid|nodeid|elementid|nodes|node|nodo|element|elemento)$",
+            r"^(entity|grid|node|element)\s*(id|number)$"]),
     ("step", [r"^(load\s*)?(step|paso|substep|increment|incremento|frame|set)(\s*(number|no|id))?$"]),
     ("time", [r"^(time|tiempo|step time|total time)$"]),
     ("int_pt", [r"^int(egration)?\s*(pt|point)s?$"]),
@@ -31,7 +32,7 @@ ALIASES: list[tuple[str, list[str]]] = [
     # Tensiones equivalentes y principales
     ("von_mises", [r"mises", r"^(seqv|vm|svm|von|equivalent stress|tension equivalente|eqv stress)$",
                    r"^equivalent\s*(\(|$)"]),
-    ("tresca", [r"tresca", r"stress intensity", r"^sint$"]),
+    ("tresca", [r"tresca", r"stress intensity", r"^(sint|int)$"]),
     ("s1", [r"max(imum)?\s*principal(\s*stress)?$", r"^(s1|p1|sigma1|principal 1|1st principal|first principal)"
             r"(\s*stress)?$", r"^s max principal$"]),
     ("s2", [r"^(mid|middle|intermediate)\s*principal(\s*stress)?$", r"^(s2|p2|sigma2|principal 2|2nd principal)(\s*stress)?$",
@@ -56,6 +57,7 @@ ALIASES: list[tuple[str, list[str]]] = [
     ("rfx", [r"^(rf\s*)?(rfx|rf1|fx|reaction x|reaction force x)$", r"^force reaction\s*x$"]),
     ("rfy", [r"^(rf\s*)?(rfy|rf2|fy|reaction y|reaction force y)$", r"^force reaction\s*y$"]),
     ("rfz", [r"^(rf\s*)?(rfz|rf3|fz|reaction z|reaction force z)$", r"^force reaction\s*z$"]),
+    ("rf", [r"^(rfres|rf magnitude|rf resultant|resultant reaction( force)?|reaction force( magnitude)?)$"]),
     # Deformaciones y temperatura
     ("peeq", [r"^peeq$", r"equivalent plastic strain", r"^eppleqv$"]),
     ("eqv_strain", [r"equivalent\s*(elastic|total)?\s*strain", r"^(epeleqv|epeqv|e mises|estrn)$"]),
@@ -90,12 +92,24 @@ def normalize_name(name: str) -> str:
 
 
 def match_column(header: str) -> tuple[str | None, str | None]:
-    """Devuelve (nombre canónico o None, unidad o None) para una cabecera."""
+    """Devuelve (nombre canónico o None, unidad o None) para una cabecera.
+
+    Cabeceras del tipo ``"CÓDIGO: descripción"`` (SOLIDWORKS: ``VON: von Mises
+    Stress``; HyperView: ``Contour(Stress): vonMises``) se prueban primero por
+    el código, luego por la descripción y por último completas.
+    """
     base, unit = split_unit(header)
-    norm = normalize_name(base)
-    for canon, pats in _COMPILED:
-        if any(p.search(norm) for p in pats):
-            return canon, unit
+    candidates = [base]
+    if ":" in base:
+        head, _, tail = base.partition(":")
+        candidates = [head, tail, base]
+    for cand in candidates:
+        norm = normalize_name(cand)
+        if not norm:
+            continue
+        for canon, pats in _COMPILED:
+            if any(p.search(norm) for p in pats):
+                return canon, unit
     return None, unit
 
 

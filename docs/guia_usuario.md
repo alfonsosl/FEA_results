@@ -14,8 +14,10 @@
 ### `analyze`: análisis completo
 
 ```bash
-fea-results analyze FICHERO [opciones]
+fea-results analyze FICHERO [FICHERO…] [opciones]
 ```
+
+Con varios ficheros tabulares se combinan por número de nodo (listados separados de tensiones, desplazamientos…).
 
 | Opción | Descripción |
 |---|---|
@@ -32,6 +34,8 @@ fea-results analyze FICHERO [opciones]
 | `-o informe` | Ruta base de salida (`informe.html`, `.xlsx`, `.json`) |
 | `--excel`, `--json` | Exportaciones adicionales |
 | `--strict` | Devuelve el código de salida 2 si hay hallazgos críticos (útil en scripts o integración continua) |
+| `--location node\|element` | Solo OP2: tensiones promediadas en nodos (por defecto) o por elemento |
+| `--deck modelo.fem` | Solo OP2: fichero de entrada para las coordenadas si el OP2 no trae la geometría |
 
 Ejemplo con un modelo en SI exportado desde ANSYS:
 
@@ -39,6 +43,15 @@ Ejemplo con un modelo en SI exportado desde ANSYS:
 fea-results analyze soporte.txt -m S275 --sf 1.5 --stress-unit Pa --length-unit m \
     --load 0 -12000 0 --max-disp 1.5 --excel --project "Soporte motor" --author "A. S."
 ```
+
+### `solidworks`: extracción directa de SOLIDWORKS Simulation (Windows)
+
+```bash
+fea-results solidworks --list
+fea-results solidworks --model soporte.sldprt --study "Estático 1" -m S275 --coords nodos.csv --excel
+```
+
+Admite las mismas opciones de material e informe que `analyze`, además de `--step`, `--unit-code`/`--stress-unit-sw` y `--disp-unit-code`/`--disp-unit`. Lee [formatos §8](formatos_entrada.md#8-solidworks-simulation) antes del primer uso: explica qué se ha verificado y cómo comprobar las unidades.
 
 ### `convergence`: convergencia de malla
 
@@ -144,7 +157,9 @@ Estas rutas pueden variar entre versiones. Compruébalas en la ayuda de tu versi
 | **ANSYS Workbench (Mechanical)** | En cada resultado (Equivalent Stress, Total Deformation, Normal/Shear Stress X…): clic derecho → *Export → Text File*. Exporta Node Number, X/Y/Z Location y el valor. Para combinar varios resultados, exporta cada uno y únelos por `Node Number`, o usa *Worksheet* / scripting. Las reacciones se obtienen con *Force Reaction* (probe). |
 | **ANSYS MAPDL** | `/POST1`, `PRNSOL,S,COMP` / `PRNSOL,S,PRIN` / `PRNSOL,U,COMP` / `PRRSOL` con salida redirigida (`/OUTPUT`), o `*VGET` + `*VWRITE` a CSV. |
 | **Abaqus/CAE** | *Report → Field Output*: elige la variable (S: Mises, componentes, principales; U; RF; COORD) y la posición *Unique Nodal*. Formato: *Layout: Table*. El `.rpt` se lee directamente. |
-| **SolidWorks Simulation** | Resultado → *List Selected* / *List Stress, Displacement…* → *Save* (CSV). Incluye las coordenadas en las opciones de la lista. |
+| **SOLIDWORKS Simulation** | **Directo**: `fea-results solidworks` (Windows + SOLIDWORKS). **Listados**: resultado → *List Selected* / *List Stress, Displacement…* → *Save* (CSV), con coordenadas; pasa varios listados juntos a `analyze`. Ver [formatos §8](formatos_entrada.md#8-solidworks-simulation). |
+| **Altair OptiStruct / HyperWorks** | **Directo**: pide salida OP2 en el `.fem` (`OUTPUT,OP2`) y analiza el `.op2` (con `--deck modelo.fem` si no incluye la geometría). El `.h3d` no es legible fuera de Altair; como alternativa, exporta una tabla desde HyperView. Ver [formatos §7](formatos_entrada.md#7-altair-optistruct-y-nastran-op2). |
+| **Nastran (MSC, Simcenter/NX)** | Analiza el `.op2` directamente (`PARAM,POST,-1` para incluir la geometría). |
 | **Inventor / Fusion 360 (Nastran)** | *Results → Export* a CSV. |
 | **CalculiX** | Usa el `.frd` ASCII directamente (`*NODE FILE` con `U, RF` y `*EL FILE` con `S`). |
 | **COMSOL** | *Results → Export → Data* (expresiones `solid.mises`, `solid.sx`…, `u`, `v`, `w`) con coordenadas. |

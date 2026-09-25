@@ -29,12 +29,24 @@ pip install -e ".[app,dev]"      # núcleo + aplicación gráfica + tests
 
 Solo el núcleo (CLI y API): `pip install -e .`
 
+Lectores opcionales:
+
+```bash
+pip install -e ".[altair]"       # OP2 de OptiStruct/Nastran (pyNastran)
+pip install -e ".[solidworks]"   # extracción directa de SOLIDWORKS (pywin32, solo Windows)
+```
+
 ## Uso rápido
 
 ```bash
 fea-results samples examples/data                # genera ficheros de ejemplo
 fea-results analyze examples/data/placa_agujero_nodal.csv -m S355 --sf 1.5 --excel
 fea-results app                                  # aplicación gráfica en el navegador
+
+# Altair OptiStruct (OP2) y SOLIDWORKS Simulation
+fea-results analyze modelo.op2 --deck modelo.fem -m AL6061-T6
+fea-results solidworks --model soporte.sldprt --study "Estático 1" -m S275
+fea-results analyze Tensiones-VON.csv Desplazamientos-URES.csv -m S355   # listados combinados
 ```
 
 Desde Python:
@@ -56,6 +68,8 @@ fr.write_html_report(rep, "informe.html")
 | `.csv` `.txt` `.dat` `.xlsx` | Exportación tabular de ANSYS, SolidWorks Simulation, Inventor/Fusion, COMSOL, FreeCAD, Abaqus… |
 | `.rpt` | Abaqus/CAE *Report → Field Output* (formato tabular) |
 | `.frd` | CalculiX (ASCII) |
+| `.op2` | **Altair OptiStruct** y Nastran (MSC, Simcenter/NX): lectura binaria directa con geometría, desplazamientos, reacciones y tensiones de sólidos y láminas |
+| Estudio de SOLIDWORKS | **SOLIDWORKS Simulation**: extracción directa del estudio vía API (Windows con SOLIDWORKS), o combinación de varios listados CSV exportados |
 
 Las cabeceras se reconocen automáticamente (`Equivalent (von-Mises) Stress (MPa)`, `S.Mises`, `SEQV`, `U.U1`…) y las unidades entre paréntesis se convierten. Se admite coma decimal. Detalles: [docs/formatos_entrada.md](docs/formatos_entrada.md).
 
@@ -75,7 +89,8 @@ Las cabeceras se reconocen automáticamente (`Equivalent (von-Mises) Stress (MPa
 src/fea_results/
 ├── model.py            ResultSet y unidades (N-mm-MPa)
 ├── materials.py        Material + biblioteca (data/materials.json)
-├── readers/            tabular, Abaqus .rpt, CalculiX .frd, alias de columnas
+├── readers/            tabular, Abaqus .rpt, CalculiX .frd, OP2 (OptiStruct/Nastran),
+│                       SOLIDWORKS (API + listados), alias de columnas
 ├── analysis/           derived, statistics, safety, hotspots, convergence,
 │                       linearization, steps, fatigue, pipeline
 ├── conclusions.py      motor de reglas → hallazgos y recomendaciones
@@ -101,6 +116,8 @@ Los tests validan las fórmulas frente a soluciones analíticas: Kt = 3 de Kirsc
 - Con resultados nodales, «% de nodos» no equivale a «% de volumen» (salvo si se exporta el volumen de elemento).
 - La biblioteca de materiales es orientativa: verifica norma, espesor y certificado.
 - El lector `.frd` solo admite ASCII y el `.rpt`, el formato tabular de Abaqus/CAE. Se han validado con ficheros sintéticos que siguen la especificación de cada formato; si un fichero real falla, exporta a CSV como alternativa y abre una incidencia.
+- Los formatos nativos `.cwr` (SOLIDWORKS) y `.h3d` (Altair) son propietarios y sin especificación pública: no se leen. Para OptiStruct, pide salida OP2; para SOLIDWORKS, usa la extracción por API o los listados.
+- El lector OP2 se ha probado con OP2 binarios escritos con pyNastran en formatos OptiStruct, NX y MSC. La extracción de SOLIDWORKS se ha probado con una API simulada, no contra SOLIDWORKS. Por eso valida la estructura de los datos que recibe y se detiene si no es coherente. Ver [formatos](docs/formatos_entrada.md#8-solidworks-simulation).
 - La fatiga se evalúa con tensión equivalente con signo (cargas proporcionales). No se hace análisis de plano crítico ni de soldaduras (IIW/EC3).
 
 ## Licencia

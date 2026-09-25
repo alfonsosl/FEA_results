@@ -12,7 +12,16 @@ Extensión                   Lector
 ``.xlsx .xls``              :mod:`~fea_results.readers.tabular`
 ``.rpt``                    :mod:`~fea_results.readers.abaqus_rpt`
 ``.frd``                    :mod:`~fea_results.readers.frd`
+``.op2``                    :mod:`~fea_results.readers.nastran_op2`
+                            (Altair OptiStruct, MSC/Simcenter Nastran)
 ==========================  ==============================================
+
+Además:
+
+* :func:`load_solidworks_study` — extracción directa de un estudio de
+  SOLIDWORKS Simulation vía API (Windows + SOLIDWORKS).
+* :func:`load_many` — combina varios listados (tensiones, desplazamientos,
+  reacciones…) del mismo modelo por número de nodo.
 """
 
 from __future__ import annotations
@@ -27,7 +36,8 @@ from fea_results.readers.abaqus_rpt import read_abaqus_rpt
 from fea_results.readers.frd import read_frd
 from fea_results.readers.tabular import canonicalize, read_table
 
-__all__ = ["load", "from_dataframe", "read_table", "read_abaqus_rpt", "read_frd"]
+__all__ = ["load", "load_many", "load_solidworks_study", "from_dataframe", "read_table", "read_abaqus_rpt",
+           "read_frd"]
 
 
 def from_dataframe(
@@ -94,6 +104,8 @@ def load(
     column_map: dict[str, str] | None = None,
     sheet: str | int = 0,
     derive: bool = True,
+    location: str = "node",
+    deck: str | Path | None = None,
 ) -> ResultSet:
     """Carga un fichero de resultados y devuelve un :class:`ResultSet`.
 
@@ -102,17 +114,21 @@ def load(
     path:
         Ruta o fichero abierto (p. ej. el ``UploadedFile`` de Streamlit).
     fmt:
-        Forzar formato: ``"table"``, ``"rpt"`` o ``"frd"``. Por defecto se
-        deduce de la extensión.
+        Forzar formato: ``"table"``, ``"rpt"``, ``"frd"`` u ``"op2"``. Por
+        defecto se deduce de la extensión.
     stress_unit, length_unit, force_unit:
         Unidades del fichero si no figuran en las cabeceras
         (p. ej. ``"Pa"`` y ``"m"`` para un modelo en SI).
     column_map:
         Asignación manual ``{"cabecera original": "nombre canónico"}``.
+    location, deck:
+        Solo OP2: ``"node"`` (tensiones promediadas en nodos) o ``"element"``,
+        y fichero ``.fem``/``.bdf`` para las coordenadas si el OP2 no trae
+        geometría.
     """
     name = getattr(path, "name", str(path))
     ext = Path(name).suffix.lower()
-    fmt = fmt or {".rpt": "rpt", ".frd": "frd"}.get(ext, "table")
+    fmt = fmt or {".rpt": "rpt", ".frd": "frd", ".op2": "op2"}.get(ext, "table")
 
     meta: dict = {}
     if fmt == "table":
@@ -127,7 +143,16 @@ def load(
                 real = tmp.name
         else:
             real = path
-        df, meta = read_abaqus_rpt(real) if fmt == "rpt" else read_frd(real)
+        if fmt == "rpt":
+            df, meta = read_abaqus_rpt(real)
+        elif fmt == "op2":
+            from fea_results.readers.nastran_op2 import read_op2
+
+            df, meta = read_op2(real, location=location, deck=deck)
+            if entity is None:
+                entity = location
+        else:
+            df, meta = read_frd(real)
     return from_dataframe(
         df,
         entity=entity,
@@ -139,3 +164,35 @@ def load(
         metadata=meta,
         derive=derive,
     )
+
+
+def load_many(paths: list, *, stress_unit: str | None = None, length_unit: str | None = None,
+              force_unit: str | None = None, derive: bool = True) -> ResultSet:
+    """Combina varios ficheros tabulares del mismo modelo por número de nodo/elemento.
+
+    Útil cuando el programa exporta cada resultado por separado (listados de
+    SOLIDWORKS, exportaciones de ANSYS Workbench o HyperView). Cada fichero
+    convierte sus propias unidades antes de unirse.
+    """
+    from fea_results.readers.solidworks import read_list_files
+
+    kw = {"stress_unit": stress_unit, "length_unit": length_unit, "force_unit": force_unit}
+    df = read_list_files(list(paths), **kw)
+    return from_dataframe(df, stress_unit="MPa", length_unit="mm", force_unit="N",
+                          source=" + ".join(Path(getattr(p, "name", str(p))).name for p in paths),
+                          metadata={"merged_files": [str(getattr(p, "name", p)) for p in paths]}, derive=derive)
+
+
+def load_solidworks_study(model_path: str | Path | None = None, study: str | int = 0, *,
+                          derive: bool = True, **kwargs) -> ResultSet:
+    """Extrae un estudio de SOLIDWORKS Simulation directamente (Windows + SOLIDWORKS abierto).
+
+    Los argumentos adicionales se pasan a
+    :func:`fea_results.readers.solidworks.extract_study`.
+    """
+    from fea_results.readers.solidworks import extract_study
+
+    df, meta = extract_study(model_path, study, **kwargs)
+    units = meta.pop("units", {})
+    return from_dataframe(df, stress_unit=units.get("stress"), length_unit=units.get("length") or "mm",
+                          source=f"SOLIDWORKS: {meta.get('study')}", metadata=meta, derive=derive)
