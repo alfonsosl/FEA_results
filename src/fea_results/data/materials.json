@@ -1,0 +1,12 @@
+{
+  "_nota": "Valores ORIENTATIVOS para pre-dimensionado. Verificar siempre con la norma aplicable, el espesor real y el certificado del material (EN 10204 3.1). Tensiones en MPa, E en MPa, densidad en kg/m3.",
+  "S235": {"name": "Acero S235JR", "E": 210000, "nu": 0.3, "density": 7850, "yield_strength": 235, "ultimate_strength": 360, "ductile": true, "basis": "EN 10025-2, mínimos, t ≤ 16 mm (fy) / 3 ≤ t ≤ 100 mm (fu)"},
+  "S275": {"name": "Acero S275JR", "E": 210000, "nu": 0.3, "density": 7850, "yield_strength": 275, "ultimate_strength": 410, "ductile": true, "basis": "EN 10025-2, mínimos, t ≤ 16 mm (fy) / 3 ≤ t ≤ 100 mm (fu)"},
+  "S355": {"name": "Acero S355JR", "E": 210000, "nu": 0.3, "density": 7850, "yield_strength": 355, "ultimate_strength": 470, "ductile": true, "basis": "EN 10025-2, mínimos, t ≤ 16 mm (fy) / 3 ≤ t ≤ 100 mm (fu)"},
+  "AISI304": {"name": "Inoxidable AISI 304", "E": 193000, "nu": 0.29, "density": 8000, "yield_strength": 205, "ultimate_strength": 515, "ductile": true, "basis": "ASTM A240, mínimos (chapa)"},
+  "AISI316L": {"name": "Inoxidable AISI 316L", "E": 193000, "nu": 0.29, "density": 8000, "yield_strength": 170, "ultimate_strength": 485, "ductile": true, "basis": "ASTM A240, mínimos (chapa)"},
+  "AL6061-T6": {"name": "Aluminio 6061-T6", "E": 68900, "nu": 0.33, "density": 2700, "yield_strength": 240, "ultimate_strength": 290, "ductile": true, "basis": "ASTM B209, mínimos (chapa 0,25–6,3 mm)"},
+  "AL7075-T6": {"name": "Aluminio 7075-T6", "E": 71700, "nu": 0.33, "density": 2810, "yield_strength": 503, "ultimate_strength": 572, "ductile": true, "basis": "Valores típicos (no mínimos) ASM; los mínimos de norma son inferiores"},
+  "TI6AL4V": {"name": "Titanio Ti-6Al-4V (Grado 5, recocido)", "E": 113800, "nu": 0.342, "density": 4430, "yield_strength": 828, "ultimate_strength": 895, "ductile": true, "basis": "ASTM B265 Grado 5, mínimos"},
+  "GJL-A48-30": {"name": "Fundición gris ASTM A48 clase 30", "E": 100000, "nu": 0.26, "density": 7200, "yield_strength": null, "ultimate_strength": 214, "compressive_strength": 752, "ductile": false, "basis": "Shigley, Tabla A-24 (valores típicos)"}
+}
